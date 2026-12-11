@@ -212,6 +212,14 @@ function MGDL_setRankedLevels(levels) {
 
   document.getElementById("ranked-count").textContent = rankedLevels.length;
 
+  const levelSelect = document.getElementById("record-level");
+
+  if (levelSelect) {
+    levelSelect.innerHTML = rankedLevels.map(name =>
+      `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+    ).join("");
+  }
+
   renderPodium();
   renderList(search.value);
 }
@@ -318,7 +326,7 @@ document.getElementById("submit-record-open").addEventListener("click", async ()
     return;
   }
 
-  openModal(recordModal);
+  showToast("Record submission is not connected yet.");
 });
 
 document.querySelectorAll("[data-close-modal]").forEach(button =>
@@ -405,139 +413,18 @@ supabaseClient.auth.getSession().then(({ data, error }) => {
   updateAccountButton(data?.session || null);
 });
 
-/* Completion record submissions */
+/* Existing record submission placeholder */
 
-const recordForm = document.getElementById("record-form");
-const recordLevelInput = document.getElementById("record-level");
-const recordVideoFileInput = document.getElementById("record-video-file");
-const recordYoutubeInput = document.getElementById("record-video");
-const recordDescriptionInput = document.getElementById("record-description");
-const recordSubmitButton = recordForm.querySelector('button[type="submit"]');
-const MAX_COMPLETION_VIDEO_BYTES = 100 * 1024 * 1024;
-const ALLOWED_VIDEO_TYPES = new Set([
-  "video/mp4",
-  "video/webm",
-  "video/quicktime",
-  "video/x-matroska"
-]);
-const VIDEO_EXTENSIONS = {
-  "video/mp4": "mp4",
-  "video/webm": "webm",
-  "video/quicktime": "mov",
-  "video/x-matroska": "mkv"
-};
-
-function isYouTubeUrl(value) {
-  try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    return url.protocol === "https:" &&
-      ["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host);
-  } catch {
-    return false;
-  }
-}
-
-function setRecordSubmitting(submitting) {
-  recordSubmitButton.disabled = submitting;
-  recordSubmitButton.textContent = submitting ? "UPLOADING / SUBMITTING..." : "Send for approval";
-}
-
-recordForm.addEventListener("submit", async event => {
+document.getElementById("record-form").addEventListener("submit", event => {
   event.preventDefault();
-
-  const levelName = recordLevelInput.value.trim();
-  const youtubeUrl = recordYoutubeInput.value.trim();
-  const videoFile = recordVideoFileInput.files?.[0] || null;
-  const description = recordDescriptionInput.value.trim();
-
-  if (!levelName) {
-    showToast("Enter the Geometry Dash level name.");
-    recordLevelInput.focus();
-    return;
-  }
-
-  if (videoFile && youtubeUrl) {
-    showToast("Choose either a video upload or a YouTube link, not both.");
-    return;
-  }
-
-  if (!videoFile && !youtubeUrl) {
-    showToast("Upload a video or enter a YouTube link.");
-    return;
-  }
-
-  if (youtubeUrl && !isYouTubeUrl(youtubeUrl)) {
-    showToast("Enter a valid HTTPS YouTube link.");
-    recordYoutubeInput.focus();
-    return;
-  }
-
-  if (videoFile) {
-    if (videoFile.size > MAX_COMPLETION_VIDEO_BYTES) {
-      showToast("Video must be 100 MB or smaller.");
-      return;
-    }
-
-    if (!ALLOWED_VIDEO_TYPES.has(videoFile.type)) {
-      showToast("Use an MP4, WebM, MOV or MKV video file.");
-      return;
-    }
-  }
-
-  setRecordSubmitting(true);
-
-  try {
-    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
-    if (sessionError) throw sessionError;
-    if (!session?.user?.id) throw new Error("Please sign in before submitting a record.");
-
-    let evidenceValue = youtubeUrl || null;
-
-    if (videoFile) {
-      const extension = VIDEO_EXTENSIONS[videoFile.type];
-      const storagePath = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabaseClient.storage
-        .from("completion-videos")
-        .upload(storagePath, videoFile, {
-          cacheControl: "3600",
-          contentType: videoFile.type,
-          upsert: false
-        });
-
-      if (uploadError) throw uploadError;
-      evidenceValue = storagePath;
-    }
-
-    const { error: insertError } = await supabaseClient
-      .from("completions")
-      .insert({
-        player_id: session.user.id,
-        level_name: levelName,
-        video_url: evidenceValue,
-        description: description || null,
-        status: "pending"
-      });
-
-    if (insertError) throw insertError;
-
-    recordForm.reset();
-    closeModals();
-    showToast("Record submitted! It's now pending review.");
-  } catch (error) {
-    console.error("MGDL record submission:", error);
-
-    if (error.code === "23505") {
-      showToast("You've already submitted a record for this level.");
-    } else if (error.code === "42501") {
-      showToast("Submission blocked by database permissions. Contact an MGDL admin.");
-    } else {
-      showToast(error.message || "Could not submit your record.");
-    }
-  } finally {
-    setRecordSubmitting(false);
-  }
+  showToast("Record submissions will activate after database security is configured.");
 });
+
+const levelSelect = document.getElementById("record-level");
+
+levelSelect.innerHTML = rankedLevels.map(name =>
+  `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+).join("");
 
 renderPodium();
 renderList();
